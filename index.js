@@ -488,3 +488,19 @@ window.addEventListener("load", () => {
 
 
 //-------------
+
+// Nút OK: làm giống hệt phím Enter (kể cả trên iPhone)
+window.addEventListener("load", () => {
+  const nutCu = document.getElementById("OK");
+  const nutOK = nutCu.cloneNode(true); // bản sao không mang theo các xử lí click gắn thêm trước đó
+  nutCu.replaceWith(nutOK);
+  nutOK.type = "button";
+
+  // Giữ bàn phím iPhone không đóng ngay khi chạm, tránh nút bị xê dịch làm mất cú bấm
+  nutOK.addEventListener("pointerdown", e => e.preventDefault());
+
+  nutOK.onclick = () => {
+    xuLiUrlInput();
+    inputurl.blur(); // xử lí xong mới đóng bàn phím
+  };
+});
