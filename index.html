@@ -153,7 +153,7 @@ document.getElementById("preview").addEventListener("click", function () {
         playerVars: { autoplay: 1, controls: 1 },
         events: {
 
-          onReady: () => { },
+          onReady: () => { playerReady = true; player.loadVideoById(videoId); },
           onStateChange: (e) => {
             // Your original subtitle-sync behavior
             if (e.data === YT.PlayerState.PAUSED) stopReading();
@@ -173,94 +173,44 @@ document.getElementById("preview").addEventListener("click", function () {
     window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
 
       // ==========================
-      // 5. PLAY BUTTON
+      // 5. PHÁT VIDEO (dùng chung cho nút play, menu, tìm kiếm)
       // ==========================
-      playBtn.addEventListener("click", async () => {
+      let playerReady = false;
 
-      replayCount = 0;
-      maxReplay = parseInt(hthireplay.textContent);
-
-
+      async function phatVideo(id) {
+        if (!id) return;
+        videoId = id;
+        videochon.textContent = id;
         document.getElementById("preview").click();
+        replayCount = 0;
+        maxReplay = parseInt(hthireplay.textContent);
 
-        //alert("Playing video ID: " + videochon.textContent);
-        videoId = videochon.textContent;
-        subtitles = await fetchSubtitles(videoId);
+        stopReading();
+        subtitles = [];
+        currentSubtitle.textContent = "[source subtitles]";
+        subdich.textContent = "[translated subtitles]";
+        tbao_pde.textContent = "";
 
-        if (subtitles.length>0){
-          translateFullJson(subtitles);
-          tbao_pde.textContent = ""
-        }else{
-          currentSubtitle.innerHTML="[source subtitles]";
-          subdich.innerHTML="[translated subtitles]";
-          tbao_pde.textContent = "No subtites. Click here to get!"
-        }
+        // Phát ngay khi người dùng vừa bấm (iPhone dễ chặn nếu chờ tải phụ đề xong)
+        if (playerReady) player.loadVideoById(id);
 
-        player.loadVideoById(videoId);
-        player.playVideo();
+        const ds = await fetchSubtitles(id);
+        if (id !== videoId) return; // đã chuyển sang bài khác trong lúc chờ
+
+        subtitles = Array.isArray(ds) ? ds : [];
+        if (subtitles.length > 0) translateFullJson();
+        else tbao_pde.textContent = "No subtitles. Click here to get!";
         startSync();
-      });
+      }
+
+      playBtn.addEventListener("click", () => phatVideo(videochon.textContent));
 
       // ==========================
       // 6. AUTO PLAY WHEN CHANGE VIDEO
       // ==========================
-    
-      selectVideo.addEventListener("change", async () => {
-              document.getElementById("preview").click();
-        const chudeId = selectChude.value;
-        const key = "bai_" + chudeId;
-        localStorage.setItem(key, selectVideo.value);
-        videochon.textContent = selectVideo.value;
-        videoId = videochon.textContent;
-
-        subtitles = await fetchSubtitles(videoId);
-
-        // 🔥 DỊCH TOÀN BỘ JSON
-        if (subtitles.length>0){
-          translateFullJson(subtitles);
-          tbao_pde.textContent = ""
-        }else{
-          currentSubtitle.innerHTML="[source subtitles]";
-          subdich.innerHTML="[translated subtitles]";
-          tbao_pde.textContent = "No subtites. Click here to get!"
-
-
-        }
-
-        player.loadVideoById(videoId);
-        player.playVideo();
-
-        startSync();
-
-      });
-
-      selectVideo.addEventListener("dblclick", async () => {
-              document.getElementById("preview").click();
-        const chudeId = selectChude.value;
-        const key = "bai_" + chudeId;
-        localStorage.setItem(key, selectVideo.value);
-        videochon.textContent = selectVideo.value;
-        videoId = videochon.textContent;
-
-        subtitles = await fetchSubtitles(videoId);
-
-        // 🔥 DỊCH TOÀN BỘ JSON
-        if (subtitles.length>0){
-          translateFullJson(subtitles);
-          tbao_pde.textContent = ""
-        }else{
-          currentSubtitle.innerHTML="[source subtitles]";
-          subdich.innerHTML="[translated subtitles]";
-          tbao_pde.textContent = "No subtites. Click here to get!"
-
-
-        }
-
-        player.loadVideoById(videoId);
-        player.playVideo();
-
-        startSync();
-
+      selectVideo.addEventListener("change", () => {
+        localStorage.setItem("bai_" + selectChude.value, selectVideo.value);
+        phatVideo(selectVideo.value);
       });
 
 // Save current time
@@ -291,8 +241,8 @@ function an_hien_pd_dich() {
 
 hthispeed.addEventListener("click", function() {
   index_speed = (index_speed + 1) % list_speed.length;
-  sp = list_speed[index_speed];
-  player.setPlaybackRate(sp);
+  const sp = list_speed[index_speed];
+  if (playerReady) player.setPlaybackRate(sp);
   if (index_speed === 3||index_speed === 7) {
     hthispeed.textContent = sp.toFixed(0);
   } else {
@@ -316,10 +266,9 @@ hthireplay.addEventListener("click", function() {
 </script>
 
 
-<script src="index.js?v=2"></script>
-<script src="index2.js"></script>
+<script src="index.js?v=4"></script>
+<script src="index2.js?v=4"></script>
 
 
 </body>
 </html>
-

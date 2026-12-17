@@ -6,7 +6,7 @@ function dichTextFromTo(textDemDich, fromLang, toLang, noiGhiTextDaDich){
   let sourceLanguage = fromLang;
   let targetLanguage = toLang;
 
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceLanguage}&tl=${targetLanguage}&dt=t&q=${encodeURI(inputText)}`;
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceLanguage}&tl=${targetLanguage}&dt=t&q=${encodeURIComponent(inputText)}`;
 
   const xhttp = new XMLHttpRequest();
 
@@ -47,7 +47,7 @@ function micro_thu(){
 //Ham nay mo trang  Swal.fire de ghi text hoac noi text cho viec dich tu en qua lang trong menu voiceSelect
 function chatBox(){
     let langen = 'en';
-    langlay = '';
+    langlay = 'vi';
     for (let opt of voiceSelect.options) {
       if (opt.textContent.includes(voiceSelect.value)) {
         langlay = opt.textContent.split(" ")[0].substring(0,2);   // chọn option đó
@@ -68,15 +68,10 @@ function chatBox(){
             <br>
             <hr>
             
-            <script>
 
-                window.addEventListener('DOMContentLoaded', () => {
-                    document.getElementById('box_input_1').focus();
-                });
-
-            </script>
             `,
    
+        didOpen: () => document.getElementById('box_input_1').focus(),
         showCancelButton: true,
         confirmButtonText: "OK",
         cancelButtonText: "Cancel",

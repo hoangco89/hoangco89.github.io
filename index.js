@@ -109,8 +109,8 @@ var rateVread = 1;
               subDiv.textContent = "";
             } else {
               document.getElementById("currentSubtitle").textContent = subtitles[idx].text;
-              document.getElementById("subdich").textContent = subtitles[idx].textdich;
-              speak(subtitles[idx].textdich);
+              document.getElementById("subdich").textContent = subtitles[idx].textdich || "";
+              if (subtitles[idx].textdich) speak(subtitles[idx].textdich);
             }
           }
         }, 200);
@@ -122,10 +122,11 @@ var rateVread = 1;
         const v = voices.find(x => x.name === selected);
 
         let sourceLanguage = 'en';
-        let targetLanguage = v.lang.split("-")[0];
+        let targetLanguage = v ? v.lang.split("-")[0] : 'vi'; // chưa có giọng đọc thì dịch tiếng Việt
         //console.log(sourceLanguage, targetLanguage);
         //tao texts la list chua cac text cua subtitles
         if (!subtitles || subtitles.length === 0) return;
+        const ds = subtitles; // giữ đúng danh sách của bài này
         let texts = subtitles.map(item => item.text);
         let textdichs = subtitles.map(item => item.textdich);
 
@@ -135,7 +136,7 @@ var rateVread = 1;
           let inputText = cau;
           let outputTextEle = textdichs[i];
 
-          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceLanguage}&tl=${targetLanguage}&dt=t&q=${encodeURI(inputText)}`;
+          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceLanguage}&tl=${targetLanguage}&dt=t&q=${encodeURIComponent(inputText)}`;
 
           const xhttp = new XMLHttpRequest();
           xhttp.onreadystatechange = function () {
@@ -144,8 +145,7 @@ var rateVread = 1;
               const translations = responseReturned[0].map((text) => text[0]);
               const outputText = translations.join(" ");
               //outputTextEle.textdich = outputText;
-              subtitles[i].textdich = outputText;
-              console.log(subtitles[i].textdich);
+              ds[i].textdich = outputText;
             }
           };
           //---------------------
@@ -153,6 +153,8 @@ var rateVread = 1;
           xhttp.send();
         });
       }
+      voiceSelect.addEventListener("change", () => translateFullJson()); // đổi giọng thì dịch lại
+
       const rateRead = document.getElementById('rateRead');
       function tocDoDoc() {
         let rateReadValue = Number(rateRead.textContent.split(':')[1]);
@@ -184,7 +186,7 @@ var rateVread = 1;
 
 
       function them_Http() {
-        document.getElementById("videochon_http").innerHTML = 'https://www.youtube.com/watch?v=' + videochon.textContent;
+        chatbox.textContent = 'https://www.youtube.com/watch?v=' + videochon.textContent;
       }
 
           //moi khi chay lai trang thi khoi phuc  voice + video
@@ -248,26 +250,12 @@ async function taomenu_selectVideo(id_ofcddc){
                 selectVideo.appendChild(option);
             });
             restoreVideo(selectChude.value);
-            videochon.textContent = selectVideo.value;
-        videoId = videochon.textContent;
-
-        subtitles = fetchSubtitles(videoId);
-
-        // 🔥 DỊCH TOÀN BỘ JSON
-        if (subtitles.length>0){    
-          tbao_pde.textContent = ""
-          translateFullJson(subtitles);
-        }else{
-          currentSubtitle.innerHTML="[source subtitles]";
-          subdich.innerHTML="[translated subtitles]";
-          tbao_pde.textContent = "No subtites. Click here to get!"
-
-        }  
-        player.loadVideoById(videoId);
-        player.playVideo();
-
-        startSync();
-
+            phatVideo(selectVideo.value);
+        })
+        .catch(err => {
+            console.error(err);
+            selectVideo.innerHTML = "";
+            chatbox.textContent = "Không tải được danh sách bài của chủ đề này.";
         });
 }
 
@@ -298,12 +286,9 @@ selectChude.addEventListener("change", () => {
 // ------------------------------
 function restoreChude() {
     const saved = localStorage.getItem("chude");
-    if (saved !== null) {
-        selectChude.value = saved;
-    } else {
-        selectChude.selectedIndex = 0; // default
-        selectChude.value = selectChude.options[selectChude.selectedIndex].value;
-    }
+    if (saved !== null) selectChude.value = saved;
+    // chủ đề đã lưu không còn thì lấy chủ đề đầu
+    if (saved === null || selectChude.selectedIndex < 0) selectChude.selectedIndex = 0;
     //alert('nam o restoreChude : ',selectChude.value);
 }
 
@@ -314,13 +299,9 @@ function restoreVideo(chudeId) {
     const key = "bai_" + chudeId;
     const saved = localStorage.getItem(key);
 
-    if (saved !== null) {
-        selectVideo.value = saved;
-    } else {
-        selectVideo.selectedIndex = 0; // default
-        selectVideo.value = selectVideo.options[selectVideo.selectedIndex].value;
-
-    }
+    if (saved !== null) selectVideo.value = saved;
+    // bài đã lưu không còn trong danh sách thì lấy bài đầu
+    if (saved === null || selectVideo.selectedIndex < 0) selectVideo.selectedIndex = 0;
 }
 
 // ------------------------------
@@ -454,21 +435,12 @@ function tom_tat_ndvideo(){
   dem = dem + 1;
   if (dem%2 === 1){
     if (subtitles.length>0){
-      let alltext = '';
-      subtitles.forEach(item => {
-        alltext = alltext + ` ${item.text}`;
-      });
-      const parts = alltext
-        .match(/[^?!\.]+[?!\.]*/g)
+      const alltext = subtitles.map(item => item.textdich || item.text).join(" ");
+      const parts = (alltext.match(/[^?!.]+[?!.]*/g) || [])
         .map(s => s.trim())
         .filter(s => s.length > 0);
-      
-      alltext='';
-      parts.forEach(part => {
-        alltext = alltext + part + '<br><br>';
-      });
-      
-      chatbox.innerHTML = alltext;
+      chatbox.textContent = parts.join("\n\n");
+      chatbox.style.whiteSpace = "pre-line";
     }else{  
       chatbox.innerHTML = 'No subtitles!';
     }
@@ -476,18 +448,6 @@ function tom_tat_ndvideo(){
     chatbox.innerHTML = '';
   }
 };
-
-iframe.onload = () => {
-    document.getElementById("preview").style.opacity = "0";
-    iframe.style.opacity = "1";
-};
-
-window.addEventListener("load", () => {
-    playBtn.click();
-});
-
-
-//-------------
 
 // Nút OK: làm giống hệt phím Enter (kể cả trên iPhone)
 window.addEventListener("load", () => {
