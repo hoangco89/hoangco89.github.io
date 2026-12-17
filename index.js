@@ -1,4 +1,4 @@
-      var rateVread = 1;
+var rateVread = 1;
       var utterance_volume = 1;
       //const videochon = document.getElementById("videochon");
       videochon.textContent = 'JqJ7PlMCDuE'; //default
@@ -95,6 +95,7 @@
       }
 
       function startSync() {
+        clearInterval(interval); // tránh chạy chồng nhiều bộ đếm
         interval = setInterval(() => {
           if (!player || !subtitles.length) return;
 
@@ -370,24 +371,73 @@ function lay_phudejson_byst(){
 
 }
 
-function xuLiUrlInput(){
-  let url = inputurl.value;
-  
-    //gui link qua nho https://tien89.streamlit.app lay phu de 
-    const link = encodeURIComponent(url);
-    //let listgui = ['video', 'en', url]; 
-    //alert(link);
-    try {
-      //neu app.py chay tai may local 8501 thi:
-      window.location.href = "https://tien89.streamlit.app/?link=" + link;
-      inputurl.value = "";
-    } catch (err) {
-      console.error(err);
-      //alert('tien89.streamlit.app khong dang hoat dong.');
-      return;
-    }
-  
+// Bỏ dấu tiếng Việt + chữ hoa để gõ "diem xua" vẫn tìm được "Diễm Xưa"
+function boDau(str) {
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
 }
+
+let tuKhoaCu = "";   // từ khóa của lần tìm trước
+let viTriTim = 0;    // đang xem kết quả thứ mấy
+
+// Tìm bài trong menu selectVideo (của chủ đề đang chọn) rồi play
+function timBaiHat(tuKhoa) {
+  const cacTu = boDau(tuKhoa).split(" ");
+
+  // Lấy các bài có chứa TẤT CẢ các từ đã gõ (không cần đúng thứ tự)
+  const ketQua = Array.from(selectVideo.options).filter(opt => {
+    const ten = boDau(opt.textContent.replace(/^\d+\.\s*/, "")); // bỏ số thứ tự "12. "
+    return cacTu.every(tu => ten.includes(tu));
+  });
+
+  if (ketQua.length === 0) {
+    chatbox.textContent = "Không tìm thấy bài: " + tuKhoa;
+    return;
+  }
+
+  // Bấm OK lần nữa với cùng từ khóa => chuyển sang bài trùng khớp kế tiếp
+  const khoa = selectChude.value + "|" + cacTu.join(" ");
+  viTriTim = (khoa === tuKhoaCu) ? (viTriTim + 1) % ketQua.length : 0;
+  tuKhoaCu = khoa;
+
+  const bai = ketQua[viTriTim];
+  selectVideo.value = bai.value;
+  chatbox.textContent = `Kết quả ${viTriTim + 1}/${ketQua.length}: ${bai.textContent}`;
+
+  // Gọi lại đúng xử lí "change" đã có trong index.html (lưu bài, tải phụ đề, play)
+  selectVideo.dispatchEvent(new Event("change"));
+}
+
+function xuLiUrlInput(){
+  const url = inputurl.value.trim();
+  if (!url) return;
+
+  // Không bắt đầu bằng http(s):// => tìm bài hát
+  if (!/^https?:\/\//i.test(url)) {
+    timBaiHat(url);
+    return;
+  }
+
+  //gui link qua nho https://tien89.streamlit.app lay phu de
+  const link = encodeURIComponent(url);
+  try {
+    //neu app.py chay tai may local 8501 thi:
+    window.location.href = "https://tien89.streamlit.app/?link=" + link;
+    inputurl.value = "";
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+// Bấm Enter trong ô input cũng giống bấm nút OK
+inputurl.addEventListener("keydown", e => {
+  if (e.key === "Enter") xuLiUrlInput();
+});
 //https://www.youtube.com/watch?v=Apn6KLPx1_Q
 
 
