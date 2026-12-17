@@ -431,23 +431,65 @@ playBtn.addEventListener('dblclick', (e) => {
 });
 
 let dem = 0;
-function tom_tat_ndvideo(){
+
+// Dịch một đoạn tiếng Anh sang tiếng Việt
+async function dichSangViet(text) {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Lỗi dịch " + res.status);
+  const data = await res.json();
+  return data[0].map(x => x[0]).join("");
+}
+
+// Tách thành từng câu
+function tachCau(text) {
+  return (text.match(/.+?(?:[.?!]+(?=\s|$)|$)/g) || []).map(c => c.trim()).filter(Boolean);
+}
+
+async function tom_tat_ndvideo() {
   dem = dem + 1;
-  if (dem%2 === 1){
-    if (subtitles.length>0){
-      const alltext = subtitles.map(item => item.textdich || item.text).join(" ");
-      const parts = (alltext.match(/[^?!.]+[?!.]*/g) || [])
-        .map(s => s.trim())
-        .filter(s => s.length > 0);
-      chatbox.textContent = parts.join("\n\n");
-      chatbox.style.whiteSpace = "pre-line";
-    }else{  
-      chatbox.innerHTML = 'No subtitles!';
-    }
-  }else{
-    chatbox.innerHTML = '';
+  const lan = dem; // bấm lại hoặc bấm ẩn thì lần dịch cũ tự dừng
+  chatbox.style.whiteSpace = "pre-line";
+
+  if (dem % 2 === 0) {
+    chatbox.textContent = "";
+    return;
   }
-};
+
+  const ds = subtitles;
+  if (!ds.length) {
+    chatbox.textContent = "No subtitles!";
+    return;
+  }
+
+  // Gom câu thành từng khối khoảng 1500 ký tự để dịch ít lần, câu liền mạch hơn
+  const cacCau = tachCau(ds.map(item => item.text).join(" ").replace(/\s+/g, " "));
+  const cacKhoi = [];
+  let khoi = "";
+  cacCau.forEach(cau => {
+    if (khoi && khoi.length + cau.length > 1500) {
+      cacKhoi.push(khoi);
+      khoi = "";
+    }
+    khoi += (khoi ? " " : "") + cau;
+  });
+  if (khoi) cacKhoi.push(khoi);
+
+  let ketQua = "";
+  for (let k = 0; k < cacKhoi.length; k++) {
+    chatbox.textContent = ketQua + `Đang dịch ${k + 1}/${cacKhoi.length}...`;
+    let doan;
+    try {
+      doan = await dichSangViet(cacKhoi[k]);
+    } catch (err) {
+      console.error(err);
+      doan = "[Chưa dịch được đoạn này] " + cacKhoi[k];
+    }
+    if (lan !== dem || ds !== subtitles) return; // đã ẩn hoặc đổi bài
+    ketQua += tachCau(doan).join("\n\n") + "\n\n";
+  }
+  chatbox.textContent = ketQua;
+}
 
 // Nút OK: làm giống hệt phím Enter (kể cả trên iPhone)
 window.addEventListener("load", () => {
